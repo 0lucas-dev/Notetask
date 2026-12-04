@@ -909,6 +909,7 @@
     ui.openSubId = null;
     ui.editingSubId = null;
     closeBlockMenu();
+    closeCalendar();
     renderAll();
   }
 
@@ -1011,6 +1012,7 @@
     ui.editingSubId = null;
     ui.focusedBlockKey = null;
     closeBlockMenu();
+    closeCalendar();
     renderSubDrawer();
   }
 
@@ -3700,8 +3702,13 @@
   }
 
   function positionCalendarPortal(anchorEl) {
-    if (!anchorEl) return;
-    const anchorRect = anchorEl.getBoundingClientRect();
+    let targetEl = anchorEl;
+    if ((!targetEl || !targetEl.isConnected) && ui.calendar?.target) {
+      targetEl = document.querySelector(`[data-open-cal="${ui.calendar.target}"]`);
+      if (targetEl) ui.calendar.anchorEl = targetEl;
+    }
+    if (!targetEl) return;
+    const anchorRect = targetEl.getBoundingClientRect();
     const calRect = el.calendarPortal.getBoundingClientRect();
     const margin = 10;
 
