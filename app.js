@@ -4,13 +4,6 @@
   const STORAGE_KEY = 'notetask_v1';
   const LEGACY_STORAGE_KEY = 'planner_simple_v1';
 
-  const PRIORITIES = {
-    urgent: { label: 'Urgente', order: 0 },
-    high: { label: 'Alta', order: 1 },
-    medium: { label: 'Média', order: 2 },
-    low: { label: 'Baixa', order: 3 }
-  };
-
   const TAG_COLORS = [
     { key: 'gray', label: 'Cinza', swatch: '#94A3B8', dark: { bg: 'rgba(148, 163, 184, 0.16)', fg: '#CBD5E1', border: 'rgba(148, 163, 184, 0.32)' }, light: { bg: 'rgba(100, 116, 139, 0.12)', fg: '#475569', border: 'rgba(100, 116, 139, 0.28)' } },
     { key: 'red', label: 'Vermelho', swatch: '#EF4444', dark: { bg: 'rgba(239, 68, 68, 0.16)', fg: '#F87171', border: 'rgba(239, 68, 68, 0.34)' }, light: { bg: 'rgba(220, 38, 38, 0.1)', fg: '#DC2626', border: 'rgba(220, 38, 38, 0.28)' } },
@@ -511,7 +504,8 @@
       textColor: VALID_FMT_COLOR_KEYS.has(b.textColor) ? b.textColor : '',
       bgColor: VALID_FMT_COLOR_KEYS.has(b.bgColor) ? b.bgColor : '',
       open: Boolean(b.open),
-      done: Boolean(b.done)
+      done: Boolean(b.done),
+      wrap: b.wrap !== false
     };
   }
 
@@ -584,7 +578,6 @@
           pageId: defaultPageId,
           title: 'Gerência Camila',
           notes: '',
-          priority: 'high',
           dueDate: '',
           recurrence: 'none',
           tags: ['Gerência'],
@@ -626,7 +619,6 @@
         tasks: parsed.tasks.map(t => ({
           ...t,
           pageId: pages.some(p => p.id === t.pageId) ? t.pageId : fallbackPageId,
-          priority: PRIORITIES[t.priority] ? t.priority : 'medium',
           recurrence: RECURRENCES[t.recurrence] ? t.recurrence : 'none',
           tags: Array.isArray(t.tags) ? t.tags.filter(Boolean) : [],
           blocks: Array.isArray(t.blocks) && t.blocks.length > 0
@@ -665,6 +657,7 @@
     blockMenu: null, // { scope: 'task' | 'drawer', blockId, mode: 'add' | 'actions' }
     focusedBlockKey: null,
     tagColorPicker: null, // { scope: 'task' | 'drawer', tag: string }
+    addingDrawerTag: false,
     newTaskDue: '',
     newSubDue: '',
     newSubDates: [],
@@ -700,7 +693,6 @@
 
     addTaskForm: document.getElementById('addTaskForm'),
     newTaskTitle: document.getElementById('newTaskTitle'),
-    newTaskPriority: document.getElementById('newTaskPriority'),
     newTaskDueBtn: document.getElementById('newTaskDueBtn'),
     newTaskDueLabel: document.getElementById('newTaskDueLabel'),
 
@@ -793,8 +785,6 @@
 
     list.sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
-      const pDiff = PRIORITIES[a.priority].order - PRIORITIES[b.priority].order;
-      if (pDiff !== 0) return pDiff;
       return b.createdAt - a.createdAt;
     });
 
@@ -846,7 +836,6 @@
         pageId: task.pageId || getActivePage().id,
         title: task.title,
         notes: task.notes || '',
-        priority: task.priority,
         dueDate: nextDue,
         recurrence: prevRecurrence,
         tags: [...(task.tags || [])],
@@ -1013,6 +1002,7 @@
   function openSubDrawer(subId) {
     ui.editingSubId = subId;
     ui.focusedBlockKey = null;
+    ui.addingDrawerTag = false;
     closeBlockMenu();
     renderSubDrawer();
     el.subDrawer.querySelector('[data-drawer-edit="title"]')?.focus();
@@ -1021,6 +1011,7 @@
   function closeSubDrawer() {
     ui.editingSubId = null;
     ui.focusedBlockKey = null;
+    ui.addingDrawerTag = false;
     closeBlockMenu();
     closeCalendar();
     renderSubDrawer();
@@ -1161,6 +1152,26 @@
     const doneSub = cardSubs.filter(s => s.done).length;
     const overdue = Boolean(task.dueDate && task.dueDate < todayISO() && !task.done);
 
+    const metaParts = [];
+    if (task.dueDate) {
+      metaParts.push(`<span class="meta-tag ${overdue ? 'overdue' : ''}">${escapeHtml(formatDateLabel(task.dueDate))}</span>`);
+    }
+    if (task.recurrence && task.recurrence !== 'none') {
+      metaParts.push(`<span class="meta-tag recurrence" title="Recorrência: ${escapeHtml(RECURRENCES[task.recurrence])}">
+        <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M12.5 5.5A5 5 0 0 0 4.2 4.2M3.5 10.5A5 5 0 0 0 11.8 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M12.8 3V5.8H10M3.2 13V10.2H6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        ${escapeHtml(RECURRENCES[task.recurrence])}
+      </span>`);
+    }
+    if (totalSub > 0) {
+      metaParts.push(`<span class="meta-tag">${doneSub}/${totalSub} subtarefas</span>`);
+    }
+    (task.tags || []).forEach(tag => {
+      metaParts.push(`<span class="tag-pill" style="${getTagStyleAttr(tag)}">${escapeHtml(tag)}</span>`);
+    });
+
     return `<article class="task-card ${task.done ? 'done' : ''}" data-task-id="${escapeHtml(task.id)}">
       <div class="task-summary" data-action="open-page">
         <button type="button" class="check-btn" data-action="toggle-done" aria-label="Concluir tarefa">
@@ -1171,19 +1182,7 @@
 
         <div class="task-main-info">
           <div class="task-title">${escapeHtml(task.title)}</div>
-          <div class="task-meta">
-            <span class="meta-tag"><span class="dot p-${task.priority}"></span>${PRIORITIES[task.priority].label}</span>
-            ${task.dueDate ? `<span class="meta-tag ${overdue ? 'overdue' : ''}">${escapeHtml(formatDateLabel(task.dueDate))}</span>` : ''}
-            ${task.recurrence && task.recurrence !== 'none' ? `<span class="meta-tag recurrence" title="Recorrência: ${escapeHtml(RECURRENCES[task.recurrence])}">
-              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M12.5 5.5A5 5 0 0 0 4.2 4.2M3.5 10.5A5 5 0 0 0 11.8 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M12.8 3V5.8H10M3.2 13V10.2H6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              ${escapeHtml(RECURRENCES[task.recurrence])}
-            </span>` : ''}
-            ${totalSub > 0 ? `<span class="meta-tag">${doneSub}/${totalSub} subtarefas</span>` : ''}
-            ${(task.tags || []).map(tag => `<span class="tag-pill" style="${getTagStyleAttr(tag)}">${escapeHtml(tag)}</span>`).join('')}
-          </div>
+          ${metaParts.length > 0 ? `<div class="task-meta">${metaParts.join('')}</div>` : ''}
         </div>
 
         <span class="open-arrow" aria-hidden="true">
@@ -1296,6 +1295,9 @@
     if (kind === 'move') {
       return `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 12.5C3 8.8 5.2 6.5 9.2 6.5H13M13 6.5L10.2 3.7M13 6.5L10.2 9.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     }
+    if (kind === 'wrap') {
+      return `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 4H13.5M2.5 8H11C12.38 8 13.5 9.12 13.5 10.5C13.5 11.88 12.38 13 11 13H8.5M8.5 13L10.25 11.25M8.5 13L10.25 14.75M2.5 12H5.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
     return '';
   }
 
@@ -1303,6 +1305,8 @@
     const q = query.trim().toLowerCase();
     const typeInfo = BLOCK_TYPES_CATALOG.find(item => item.type === block.type);
     const typeLabel = typeInfo ? typeInfo.label : 'Texto';
+    const isWrapped = block.wrap !== false;
+    const canWrap = block.type !== 'divider';
 
     if (!q) {
       return `
@@ -1317,6 +1321,11 @@
           <span class="block-menu-item-label">Cor</span>
           ${CHEVRON_RIGHT_SVG}
         </button>
+        ${canWrap ? `<button type="button" class="block-menu-item" data-block-cmd="toggle-wrap" aria-pressed="${isWrapped}">
+          <span class="block-menu-icon">${getBlockMenuSvg('wrap')}</span>
+          <span class="block-menu-item-label">Quebra linha</span>
+          <span class="block-menu-toggle ${isWrapped ? 'is-on' : ''}" aria-hidden="true"></span>
+        </button>` : ''}
         <div class="block-menu-sep"></div>
         <button type="button" class="block-menu-item" data-block-cmd="copy-link">
           <span class="block-menu-icon">${getBlockMenuSvg('link')}</span>
@@ -1342,6 +1351,7 @@
     }
 
     const actions = [
+      ...(canWrap ? [{ label: 'Quebra linha', toggle: isWrapped, icon: getBlockMenuSvg('wrap'), attrs: 'data-block-cmd="toggle-wrap"' }] : []),
       { label: 'Link para o bloco', shortcut: 'Alt+⇧+L', icon: getBlockMenuSvg('link'), attrs: 'data-block-cmd="copy-link"' },
       { label: 'Duplicar', shortcut: 'Ctrl+D', icon: getBlockMenuSvg('duplicate'), attrs: 'data-block-cmd="duplicate"' },
       { label: 'Subir bloco', shortcut: '', icon: '↑', attrs: 'data-block-cmd="move-up"' },
@@ -1359,7 +1369,9 @@
         <button type="button" class="block-menu-item ${a.danger ? 'danger' : ''}" ${a.attrs}>
           <span class="block-menu-icon">${a.icon}</span>
           <span class="block-menu-item-label">${escapeHtml(a.label)}</span>
-          ${a.shortcut ? `<span class="block-menu-shortcut">${a.shortcut}</span>` : ''}
+          ${typeof a.toggle === 'boolean'
+            ? `<span class="block-menu-toggle ${a.toggle ? 'is-on' : ''}" aria-hidden="true"></span>`
+            : (a.shortcut ? `<span class="block-menu-shortcut">${a.shortcut}</span>` : '')}
         </button>
       `).join('');
     }
@@ -1653,7 +1665,7 @@
     }
 
     return `<div
-      class="notion-block ${block.done ? 'is-done' : ''} ${block.open ? 'toggle-open' : ''} ${isMenuOpen ? 'menu-open' : ''} ${isFocused ? 'block-focused' : ''}"
+      class="notion-block ${block.done ? 'is-done' : ''} ${block.open ? 'toggle-open' : ''} ${block.wrap === false ? 'no-wrap' : ''} ${isMenuOpen ? 'menu-open' : ''} ${isFocused ? 'block-focused' : ''}"
       data-block-id="${escapeHtml(block.id)}"
       data-block-scope="${scope}"
       data-block-type="${escapeHtml(block.type)}"
@@ -1745,13 +1757,12 @@
         </div>
 
         <div class="drawer-field">
-          <label class="drawer-label" for="drawerNewTagInput">Tags</label>
-          <div class="drawer-tags-box">
-            ${tagsHtml ? `<div class="notion-tags-row">${tagsHtml}</div>` : ''}
-            <div class="drawer-tag-add-row">
-              <input type="text" id="drawerNewTagInput" class="drawer-input" placeholder="Digite uma tag e pressione Enter..." maxlength="24">
-              <button type="button" class="btn-add" data-drawer-action="add-tag">Add</button>
-            </div>
+          <span class="drawer-label">Tags</span>
+          <div class="notion-tags-row">
+            ${tagsHtml}
+            ${ui.addingDrawerTag
+              ? `<input type="text" id="drawerNewTagInput" class="tag-inline-input" placeholder="Nova tag..." maxlength="24" aria-label="Nova tag">`
+              : `<button type="button" class="tag-add-trigger tag-add-plus-btn" data-drawer-action="open-tag-input" title="Adicionar tag" aria-label="Adicionar tag">+</button>`}
           </div>
         </div>
 
@@ -1875,18 +1886,6 @@
           >
 
           <div class="notion-props">
-            <div class="notion-prop-row">
-              <span class="notion-prop-label">Prioridade</span>
-              <div class="notion-prop-value">
-                <select class="clean-select" data-page-edit="priority" aria-label="Prioridade da tarefa">
-                  <option value="urgent" ${task.priority === 'urgent' ? 'selected' : ''}>Urgente</option>
-                  <option value="high" ${task.priority === 'high' ? 'selected' : ''}>Alta</option>
-                  <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>Média</option>
-                  <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Baixa</option>
-                </select>
-              </div>
-            </div>
-
             <div class="notion-prop-row">
               <span class="notion-prop-label">Prazo</span>
               <div class="notion-prop-value">
@@ -2439,7 +2438,6 @@
       pageId: getActivePage().id,
       title,
       notes: '',
-      priority: el.newTaskPriority.value,
       dueDate,
       recurrence: 'none',
       tags: [],
@@ -2789,19 +2787,31 @@
   // Subtask Edit Side Panel Events
   el.subDrawerBackdrop.addEventListener('click', closeSubDrawer);
 
-  function addDrawerTag() {
-    const task = getTask(ui.openTaskId);
-    const sub = task?.subtasks.find(s => s.id === ui.editingSubId);
-    const input = document.getElementById('drawerNewTagInput');
-    if (!sub || !input) return;
-    const parsed = parseTagList(input.value);
-    if (!parsed.length) return;
-    if (!Array.isArray(sub.tags)) sub.tags = [];
-    addUniqueTags(sub.tags, parsed);
-    parsed.forEach(ensureTagColor);
-    save();
-    renderAll();
-    document.getElementById('drawerNewTagInput')?.focus();
+  let committingDrawerTag = false;
+
+  function addDrawerTag(keepOpen = false) {
+    if (committingDrawerTag) return;
+    committingDrawerTag = true;
+    try {
+      const task = getTask(ui.openTaskId);
+      const sub = task?.subtasks.find(s => s.id === ui.editingSubId);
+      const input = document.getElementById('drawerNewTagInput');
+      if (!sub || !input) return;
+      const parsed = parseTagList(input.value);
+      ui.addingDrawerTag = keepOpen;
+      if (parsed.length) {
+        if (!Array.isArray(sub.tags)) sub.tags = [];
+        addUniqueTags(sub.tags, parsed);
+        parsed.forEach(ensureTagColor);
+        save();
+      }
+      renderAll();
+      if (keepOpen) {
+        document.getElementById('drawerNewTagInput')?.focus();
+      }
+    } finally {
+      committingDrawerTag = false;
+    }
   }
 
   // Shared Notion Block Engine (used in both Task Page notes-column & Subtask Drawer)
@@ -2854,7 +2864,8 @@
       textColor: '',
       bgColor: '',
       open: TOGGLE_BLOCK_TYPES.has(type),
-      done: false
+      done: false,
+      wrap: true
     };
     const insertIdx = idx === -1 ? owner.blocks.length : idx + 1;
     owner.blocks.splice(insertIdx, 0, newBlock);
@@ -2903,6 +2914,20 @@
     const type = cmdBtn.dataset.type;
     const idx = owner.blocks.findIndex(b => b.id === blockId);
     const block = owner.blocks[idx];
+
+    if (cmd === 'toggle-wrap') {
+      if (!block) return;
+      block.wrap = block.wrap === false;
+      save();
+      renderAll();
+      const body = document.getElementById('blockMenuActionsBody');
+      const searchVal = document.getElementById('blockMenuSearchInput')?.value || '';
+      if (body) {
+        body.innerHTML = renderBlockActionsBody(block, searchVal);
+      }
+      return;
+    }
+
     closeBlockMenu();
     if (!block) return;
 
@@ -3088,7 +3113,10 @@
           renderAll();
         } else if (act === 'copy-text') {
           const editable = blockEl.querySelector('[data-block-editable]');
+          const wasNoWrap = blockEl.classList.contains('no-wrap');
+          if (wasNoWrap) blockEl.classList.remove('no-wrap');
           const text = (editable ? editable.innerText : '').replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+          if (wasNoWrap) blockEl.classList.add('no-wrap');
           if (!text.trim()) {
             showToast('Nenhum texto para copiar');
             editable?.focus();
@@ -3197,7 +3225,8 @@
         return;
       }
 
-      if (e.key === 'Enter' && !e.shiftKey && !inTable && block.type !== 'code' && block.type !== 'copy') {
+      const allowMultilineEnter = block.type === 'code' || (block.type === 'copy' && block.wrap !== false);
+      if (e.key === 'Enter' && !e.shiftKey && !inTable && !allowMultilineEnter) {
         e.preventDefault();
         closeBlockMenu();
         const nextType = (block.type === 'todo' || block.type === 'bullet' || block.type === 'numbered') ? block.type : 'text';
@@ -3294,6 +3323,10 @@
 
     if (act === 'close') {
       closeSubDrawer();
+    } else if (act === 'open-tag-input') {
+      ui.addingDrawerTag = true;
+      renderSubDrawer();
+      document.getElementById('drawerNewTagInput')?.focus();
     } else if (act === 'add-tag') {
       addDrawerTag();
     } else if (act === 'open-tag-color') {
@@ -3357,9 +3390,22 @@
   });
 
   el.subDrawer.addEventListener('keydown', e => {
-    if (e.target.id === 'drawerNewTagInput' && (e.key === 'Enter' || e.key === ',')) {
-      e.preventDefault();
-      addDrawerTag();
+    if (e.target.id === 'drawerNewTagInput') {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        addDrawerTag(e.key === ',');
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        ui.addingDrawerTag = false;
+        renderSubDrawer();
+      }
+    }
+  });
+
+  el.subDrawer.addEventListener('focusout', e => {
+    if (e.target.id === 'drawerNewTagInput' && ui.addingDrawerTag && !committingDrawerTag) {
+      addDrawerTag(false);
     }
   });
 

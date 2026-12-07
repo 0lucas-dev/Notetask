@@ -21,11 +21,6 @@
   --accent-text: #FFFFFF;
   --accent-hover: #323238;
 
-  --p-urgent: #EF4444;
-  --p-high: #F97316;
-  --p-medium: #EAB308;
-  --p-low: #94A3B8;
-
   --danger: #DC2626;
   --danger-bg: rgba(220, 38, 38, 0.08);
 
@@ -334,18 +329,6 @@ button {
 .search-input::placeholder {
   color: var(--text-muted);
 }
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.p-urgent { background: var(--p-urgent); }
-.p-high { background: var(--p-high); }
-.p-medium { background: var(--p-medium); }
-.p-low { background: var(--p-low); }
 
 /* Add Task Card */
 .add-card {
@@ -1309,6 +1292,16 @@ button {
   background: var(--bg-hover);
 }
 
+.tag-add-plus-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
 .tag-inline-input {
   height: 24px;
   width: 112px;
@@ -2137,6 +2130,28 @@ button {
   display: inline-block;
 }
 
+.notion-block.no-wrap .block-content-wrap .block-editable {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.notion-block.no-wrap .block-content-wrap .block-editable p,
+.notion-block.no-wrap .block-content-wrap .block-editable div {
+  display: inline;
+}
+
+.notion-block.no-wrap .block-content-wrap .block-editable p + p::before,
+.notion-block.no-wrap .block-content-wrap .block-editable div + div::before {
+  content: ' ';
+}
+
+.notion-block.no-wrap .block-content-wrap .block-editable br {
+  display: none;
+}
+
 .notion-block[data-block-type="todo"].is-done .block-editable {
   color: var(--text-muted);
   text-decoration: line-through;
@@ -2394,6 +2409,40 @@ button {
   font-size: 13px;
   font-weight: 600;
   flex-shrink: 0;
+}
+
+.block-menu-toggle {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+[data-theme="light"] .block-menu-toggle {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.block-menu-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  transition: transform 0.15s ease;
+}
+
+.block-menu-toggle.is-on {
+  background: #3B82F6;
+}
+
+.block-menu-toggle.is-on::after {
+  transform: translateX(12px);
 }
 
 .block-menu-icon {
