@@ -1611,13 +1611,6 @@ button {
   color: var(--text);
 }
 
-.drawer-quick-dates {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 .quick-chip {
   height: 24px;
   padding: 0 8px;

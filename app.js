@@ -1735,12 +1735,6 @@
             ${getCalendarIcon()}
             <span>${escapeHtml(formatDateTriggerText(sub.dueDate, sub.scheduledDates, sub.recurrence === 'custom_days' ? sub.repeatDays : [], 'Selecionar data ou dias...'))}</span>
           </button>
-          <div class="drawer-quick-dates">
-            <button type="button" class="quick-chip" data-drawer-date="today">Hoje</button>
-            <button type="button" class="quick-chip" data-drawer-date="tomorrow">Amanhã</button>
-            <button type="button" class="quick-chip" data-drawer-date="nextweek">+7 dias</button>
-            <button type="button" class="quick-chip" data-drawer-date="clear">Limpar</button>
-          </div>
         </div>
 
         <div class="drawer-field">
@@ -3293,19 +3287,6 @@
     const task = getTask(ui.openTaskId);
     const sub = task?.subtasks.find(s => s.id === ui.editingSubId);
     if (!task || !sub) return;
-
-    const dateBtn = e.target.closest('[data-drawer-date]');
-    if (dateBtn) {
-      const mode = dateBtn.dataset.drawerDate;
-      if (mode === 'today') sub.dueDate = todayISO();
-      else if (mode === 'tomorrow') sub.dueDate = offsetISO(1);
-      else if (mode === 'nextweek') sub.dueDate = offsetISO(7);
-      else sub.dueDate = '';
-      syncTaskCompletionFromSubtasks(task);
-      save();
-      renderAll();
-      return;
-    }
 
     const actBtn = e.target.closest('[data-drawer-action]');
     if (!actBtn) return;
