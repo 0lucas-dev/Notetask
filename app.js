@@ -485,6 +485,7 @@
     { type: 'code', label: 'Código', icon: '&lt;/&gt;', turnable: true },
     { type: 'quote', label: 'Citação', icon: '“', turnable: true },
     { type: 'callout', label: 'Frase de destaque', icon: 'ⓘ', turnable: true },
+    { type: 'copy', label: 'Para copiar', icon: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.35"/><path d="M10.5 5.5V3.8C10.5 3.1 9.9 2.5 9.2 2.5H3.8C3.1 2.5 2.5 3.1 2.5 3.8V9.2C2.5 9.9 3.1 10.5 3.8 10.5H5.5" stroke="currentColor" stroke-width="1.35"/></svg>', turnable: true },
     { type: 'toggle_h1', label: 'Título alternante 1', icon: '▸H₁', turnable: true },
     { type: 'toggle_h2', label: 'Título alternante 2', icon: '▸H₂', turnable: true },
     { type: 'toggle_h3', label: 'Título alternante 3', icon: '▸H₃', turnable: true },
@@ -498,7 +499,7 @@
     const validTypes = new Set([
       'text', 'h1', 'h2', 'h3', 'bullet', 'numbered', 'todo',
       'toggle', 'toggle_h1', 'toggle_h2', 'toggle_h3',
-      'code', 'quote', 'callout', 'divider'
+      'code', 'quote', 'callout', 'copy', 'divider'
     ]);
     let type = b.type === 'heading' ? 'h2' : b.type;
     if (!validTypes.has(type)) type = 'text';
@@ -706,6 +707,14 @@
     taskList: document.getElementById('taskList'),
     subDrawer: document.getElementById('subDrawer'),
     subDrawerBackdrop: document.getElementById('subDrawerBackdrop'),
+    addSubModalOverlay: document.getElementById('addSubModalOverlay'),
+    addSubModalForm: document.getElementById('addSubModalForm'),
+    btnAddSubClose: document.getElementById('btnAddSubClose'),
+    btnAddSubCancel: document.getElementById('btnAddSubCancel'),
+    pageNewSubTitle: document.getElementById('pageNewSubTitle'),
+    pageNewSubTags: document.getElementById('pageNewSubTags'),
+    pageNewSubDueBtn: document.getElementById('pageNewSubDueBtn'),
+    pageNewSubRecurrence: document.getElementById('pageNewSubRecurrence'),
     confirmModalOverlay: document.getElementById('confirmModalOverlay'),
     confirmModalTitle: document.getElementById('confirmModalTitle'),
     confirmModalText: document.getElementById('confirmModalText'),
@@ -908,6 +917,7 @@
     ui.openTaskId = null;
     ui.openSubId = null;
     ui.editingSubId = null;
+    closeAddSubModal();
     closeBlockMenu();
     closeCalendar();
     renderAll();
@@ -1014,6 +1024,34 @@
     closeBlockMenu();
     closeCalendar();
     renderSubDrawer();
+  }
+
+  function openAddSubModal() {
+    if (!getTask(ui.openTaskId)) return;
+    closeBlockMenu();
+    closeCalendar();
+    ui.newSubDue = '';
+    ui.newSubDates = [];
+    ui.newSubRepeatDays = [];
+    el.pageNewSubTitle.value = '';
+    el.pageNewSubTags.value = '';
+    el.pageNewSubRecurrence.innerHTML = recurrenceOptionsHtml('none');
+    el.pageNewSubRecurrence.value = 'none';
+    el.pageNewSubDueBtn.classList.remove('has-value');
+    const dueSpan = el.pageNewSubDueBtn.querySelector('span');
+    if (dueSpan) dueSpan.textContent = 'Escolher dias';
+    el.addSubModalOverlay.hidden = false;
+    setTimeout(() => el.pageNewSubTitle.focus(), 10);
+  }
+
+  function closeAddSubModal() {
+    if (ui.calendar?.target === 'new-sub') {
+      closeCalendar();
+    }
+    ui.newSubDue = '';
+    ui.newSubDates = [];
+    ui.newSubRepeatDays = [];
+    el.addSubModalOverlay.hidden = true;
   }
 
   function openConfirmModal(title, message, onConfirm) {
@@ -1535,7 +1573,8 @@
       toggle_h3: 'Título alternante 3',
       code: 'Escreva código...',
       quote: 'Citação...',
-      callout: 'Frase de destaque...'
+      callout: 'Frase de destaque...',
+      copy: 'Texto para copiar...'
     };
 
     let contentHtml = '';
@@ -1600,6 +1639,16 @@
           data-block-editable
           data-placeholder="${escapeHtml(placeholders[block.type] || placeholders.text)}"
         >${block.html ? sanitizeRichHtml(block.html) : ''}</div>
+        ${block.type === 'copy' ? `<button type="button" class="block-copy-btn" data-block-action="copy-text" title="Copiar texto" aria-label="Copiar texto">
+          <svg class="copy-icon-default" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.5 5.5V3.8C10.5 3.1 9.9 2.5 9.2 2.5H3.8C3.1 2.5 2.5 3.1 2.5 3.8V9.2C2.5 9.9 3.1 10.5 3.8 10.5H5.5" stroke="currentColor" stroke-width="1.4"/>
+          </svg>
+          <svg class="copy-icon-done" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.2 8.4L6.4 11.6L12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="block-copy-label">Copiar</span>
+        </button>` : ''}
       `;
     }
 
@@ -1874,9 +1923,17 @@
                 <span>Subtarefas</span>
                 <span class="page-section-count">${doneSub}/${totalSub}</span>
               </div>
-              <select class="section-filter-select" id="subtaskFilterSelect" aria-label="Filtrar subtarefas">
-                ${filterOptionsHtml}
-              </select>
+              <div class="section-title-actions">
+                <select class="section-filter-select" id="subtaskFilterSelect" aria-label="Filtrar subtarefas">
+                  ${filterOptionsHtml}
+                </select>
+                <button type="button" class="btn-section-add" data-action="open-add-sub-modal">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                  <span>Adicionar</span>
+                </button>
+              </div>
             </div>
 
             ${totalSub > 0 ? `<div class="progress-strip"><div class="progress-strip-fill" style="width:${pct}%"></div></div>` : ''}
@@ -1888,32 +1945,6 @@
                     ? `Nenhuma subtarefa em "${escapeHtml(SUBTASK_FILTERS[activeFilter])}" (${hiddenCount} ${hiddenCount === 1 ? 'oculta em outras datas/status' : 'ocultas em outras datas/status'}).`
                     : 'Nenhuma subtarefa aqui ainda.'}
                 </div>`}
-
-            <div class="subtask-add-box">
-              <input
-                type="text"
-                class="subtask-add-input"
-                id="pageNewSubTitle"
-                placeholder="+ Adicionar subtarefa..."
-              >
-              <div class="subtask-add-controls">
-                <input type="text" class="clean-tag-input" id="pageNewSubTags" placeholder="Tags" aria-label="Tags da nova subtarefa">
-                <button
-                  type="button"
-                  class="date-picker-trigger ${(ui.newSubDue || ui.newSubDates.length || ui.newSubRepeatDays.length) ? 'has-value' : ''}"
-                  id="pageNewSubDueBtn"
-                  data-open-cal="new-sub"
-                  aria-label="Escolher dias da nova subtarefa"
-                >
-                  ${getCalendarIcon()}
-                  <span>${escapeHtml(formatDateTriggerText(ui.newSubDue, ui.newSubDates, ui.newSubRepeatDays, 'Escolher dias'))}</span>
-                </button>
-                <select class="clean-select" id="pageNewSubRecurrence" aria-label="Recorrência da nova subtarefa">
-                  ${recurrenceOptionsHtml(ui.newSubRepeatDays.length ? 'custom_days' : 'none')}
-                </select>
-                <button type="button" class="sub-add-btn" data-action="add-sub">Adicionar</button>
-              </div>
-            </div>
           </section>
         </div>
 
@@ -2197,14 +2228,10 @@
       blocks: [{ id: uid('blk'), type: 'text', html: '', done: false }]
     });
 
-    ui.newSubDue = '';
-    ui.newSubDates = [];
-    ui.newSubRepeatDays = [];
-    closeCalendar();
+    closeAddSubModal();
     syncTaskCompletionFromSubtasks(task);
     save();
     renderAll();
-    document.getElementById('pageNewSubTitle')?.focus();
   }
 
   // Events
@@ -2561,6 +2588,8 @@
         `Tem certeza que deseja excluir "${task.title}" e todas as suas subtarefas?`,
         () => deleteTaskById(task.id)
       );
+    } else if (action === 'open-add-sub-modal') {
+      openAddSubModal();
     } else if (action === 'add-sub') {
       submitPageNewSubtask();
     } else if (action === 'toggle-sub') {
@@ -2838,6 +2867,29 @@
     return newBlock;
   }
 
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } finally {
+      ta.remove();
+    }
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+    }
+    return Promise.resolve(fallbackCopyText(text));
+  }
+
   function copyBlockLink(scope, blockId) {
     const url = `${window.location.origin}${window.location.pathname}#task=${encodeURIComponent(ui.openTaskId || '')}&scope=${scope}&block=${encodeURIComponent(blockId)}`;
     if (navigator.clipboard?.writeText) {
@@ -3040,6 +3092,25 @@
           block.open = !block.open;
           save();
           renderAll();
+        } else if (act === 'copy-text') {
+          const editable = blockEl.querySelector('[data-block-editable]');
+          const text = (editable ? editable.innerText : '').replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+          if (!text.trim()) {
+            showToast('Nenhum texto para copiar');
+            editable?.focus();
+            return;
+          }
+          copyTextToClipboard(text).then(() => {
+            blkActBtn.classList.add('copied');
+            const label = blkActBtn.querySelector('.block-copy-label');
+            if (label) label.textContent = 'Copiado!';
+            showToast('Texto copiado!');
+            clearTimeout(blkActBtn._copyTimer);
+            blkActBtn._copyTimer = setTimeout(() => {
+              blkActBtn.classList.remove('copied');
+              if (label) label.textContent = 'Copiar';
+            }, 1600);
+          });
         }
         return;
       }
@@ -3132,7 +3203,7 @@
         return;
       }
 
-      if (e.key === 'Enter' && !e.shiftKey && !inTable && block.type !== 'code') {
+      if (e.key === 'Enter' && !e.shiftKey && !inTable && block.type !== 'code' && block.type !== 'copy') {
         e.preventDefault();
         closeBlockMenu();
         const nextType = (block.type === 'todo' || block.type === 'bullet' || block.type === 'numbered') ? block.type : 'text';
@@ -3170,7 +3241,7 @@
     rootEl.addEventListener('dragstart', e => {
       const blk = e.target.closest(`.notion-block[data-block-scope="${scope}"]`);
       if (!blk) return;
-      if ((e.target.closest('[data-block-editable]') || e.target.closest('[data-block-toggle-body]')) && !e.target.closest('.block-drag-handle')) {
+      if ((e.target.closest('[data-block-editable]') || e.target.closest('[data-block-toggle-body]') || e.target.closest('.block-copy-btn')) && !e.target.closest('.block-drag-handle')) {
         e.preventDefault();
         return;
       }
@@ -3739,7 +3810,7 @@
       return;
     }
 
-    const { year, month, mode } = ui.calendar;
+    const { year, month } = ui.calendar;
     const today = todayISO();
     const selectedSet = new Set(ctx.dates);
     const repeatSet = new Set(ctx.repeatDays);
@@ -3760,6 +3831,7 @@
         type="button"
         class="cal-day ${isOutside ? 'is-outside' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${isRepeatMatch ? 'is-repeat-match' : ''}"
         data-cal-day="${iso}"
+        ${ctx.allowMulti ? 'title="Segure Ctrl para selecionar vários dias"' : ''}
       >${d.getDate()}</button>`);
     }
 
@@ -3767,11 +3839,6 @@
 
     const subtaskControlsHtml = ctx.allowMulti ? `
       <div class="cal-section">
-        <div class="cal-mode-switch">
-          <button type="button" class="cal-mode-btn ${mode === 'single' ? 'active' : ''}" data-cal-mode="single">Data única</button>
-          <button type="button" class="cal-mode-btn ${mode === 'multi' ? 'active' : ''}" data-cal-mode="multi">Vários dias</button>
-        </div>
-
         <span class="cal-section-label">Repetir nos dias da semana</span>
         <div class="cal-weekday-pills">
           ${WEEKDAY_LETTERS.map((letter, idx) => `
@@ -3791,7 +3858,6 @@
       <div class="cal-quick-row">
         <button type="button" class="cal-quick-btn" data-cal-quick="today">Hoje</button>
         <button type="button" class="cal-quick-btn" data-cal-quick="tomorrow">Amanhã</button>
-        <button type="button" class="cal-quick-btn" data-cal-quick="nextweek">+7d</button>
         <button type="button" class="cal-quick-btn clear-btn" data-cal-quick="clear">Limpar</button>
       </div>
 
@@ -3841,7 +3907,6 @@
       target,
       year: refDate.getFullYear(),
       month: refDate.getMonth(),
-      mode: ctx.allowMulti && ctx.dates.length > 1 ? 'multi' : 'single',
       anchorEl
     };
     renderCalendarPortal();
@@ -3884,13 +3949,6 @@
       return;
     }
 
-    const modeBtn = e.target.closest('[data-cal-mode]');
-    if (modeBtn) {
-      ui.calendar.mode = modeBtn.dataset.calMode;
-      renderCalendarPortal();
-      return;
-    }
-
     const quickBtn = e.target.closest('[data-cal-quick]');
     if (quickBtn) {
       const q = quickBtn.dataset.calQuick;
@@ -3898,15 +3956,19 @@
         ctx.apply({ dates: [], repeatDays: [] });
         closeCalendar();
       } else {
-        const iso = q === 'today' ? todayISO() : q === 'tomorrow' ? offsetISO(1) : offsetISO(7);
+        const iso = q === 'today' ? todayISO() : offsetISO(1);
         const d = parseISODate(iso);
         ui.calendar.year = d.getFullYear();
         ui.calendar.month = d.getMonth();
-        ctx.apply({ dates: [iso], repeatDays: ctx.repeatDays });
-        if (!ctx.allowMulti || ui.calendar.mode === 'single') {
-          closeCalendar();
-        } else {
+        if (ctx.allowMulti && (e.ctrlKey || e.metaKey)) {
+          const nextDates = ctx.dates.includes(iso)
+            ? ctx.dates.filter(day => day !== iso)
+            : [...ctx.dates, iso].sort();
+          ctx.apply({ dates: nextDates, repeatDays: [] });
           renderCalendarPortal();
+        } else {
+          ctx.apply({ dates: [iso], repeatDays: ctx.repeatDays });
+          closeCalendar();
         }
       }
       return;
@@ -3931,7 +3993,7 @@
     const dayBtn = e.target.closest('[data-cal-day]');
     if (dayBtn) {
       const iso = dayBtn.dataset.calDay;
-      if (ctx.allowMulti && ui.calendar.mode === 'multi') {
+      if (ctx.allowMulti && (e.ctrlKey || e.metaKey)) {
         const nextDates = ctx.dates.includes(iso)
           ? ctx.dates.filter(d => d !== iso)
           : [...ctx.dates, iso].sort();
@@ -3945,6 +4007,35 @@
           renderCalendarPortal();
         }
       }
+    }
+  });
+
+  // Add Subtask Modal Events
+  let addSubBackdropCalWasOpen = false;
+  el.addSubModalOverlay.addEventListener('mousedown', e => {
+    addSubBackdropCalWasOpen = e.target === el.addSubModalOverlay && Boolean(ui.calendar);
+  });
+  el.addSubModalOverlay.addEventListener('click', e => {
+    if (e.target === el.addSubModalOverlay) {
+      if (addSubBackdropCalWasOpen) {
+        addSubBackdropCalWasOpen = false;
+        return;
+      }
+      closeAddSubModal();
+    }
+  });
+  el.btnAddSubClose.addEventListener('click', closeAddSubModal);
+  el.btnAddSubCancel.addEventListener('click', closeAddSubModal);
+  el.addSubModalForm.addEventListener('submit', e => {
+    e.preventDefault();
+    submitPageNewSubtask();
+  });
+  el.pageNewSubRecurrence.addEventListener('change', () => {
+    if (el.pageNewSubRecurrence.value !== 'custom_days' && ui.newSubRepeatDays.length > 0) {
+      ui.newSubRepeatDays = [];
+      el.pageNewSubDueBtn.classList.toggle('has-value', Boolean(ui.newSubDue || ui.newSubDates.length));
+      const span = el.pageNewSubDueBtn.querySelector('span');
+      if (span) span.textContent = formatDateTriggerText(ui.newSubDue, ui.newSubDates, ui.newSubRepeatDays, 'Escolher dias');
     }
   });
 
@@ -3971,6 +4062,10 @@
       }
       if (!el.confirmModalOverlay.hidden) {
         closeConfirmModal();
+        return;
+      }
+      if (!el.addSubModalOverlay.hidden) {
+        closeAddSubModal();
         return;
       }
       if (ui.openTaskId) {

@@ -126,6 +126,68 @@
   <div class="drawer-backdrop" id="subDrawerBackdrop" hidden></div>
   <aside class="sub-drawer" id="subDrawer" aria-label="Editar subtarefa" hidden></aside>
 
+  <!-- Add Subtask Modal -->
+  <div class="confirm-modal-overlay" id="addSubModalOverlay" hidden>
+    <div class="add-sub-modal" role="dialog" aria-modal="true" aria-labelledby="addSubModalTitle">
+      <div class="add-sub-modal-header">
+        <h2 class="add-sub-modal-title" id="addSubModalTitle">Nova subtarefa</h2>
+        <button type="button" class="drawer-close-btn" id="btnAddSubClose" aria-label="Fechar janela">&times;</button>
+      </div>
+
+      <form class="add-sub-modal-form" id="addSubModalForm" autocomplete="off">
+        <div class="drawer-field">
+          <label class="drawer-label" for="pageNewSubTitle">Título</label>
+          <input
+            type="text"
+            class="drawer-input"
+            id="pageNewSubTitle"
+            placeholder="Nome da subtarefa..."
+          >
+        </div>
+
+        <div class="drawer-field">
+          <label class="drawer-label" for="pageNewSubTags">Tags</label>
+          <input
+            type="text"
+            class="drawer-input"
+            id="pageNewSubTags"
+            placeholder="Tags (separe por vírgula)"
+            aria-label="Tags da nova subtarefa"
+          >
+        </div>
+
+        <div class="add-sub-modal-row">
+          <div class="drawer-field">
+            <label class="drawer-label">Dias / Prazo</label>
+            <button
+              type="button"
+              class="date-picker-trigger full-width"
+              id="pageNewSubDueBtn"
+              data-open-cal="new-sub"
+              aria-label="Escolher dias da nova subtarefa"
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M2 6.5H14M5.5 1.75V4M10.5 1.75V4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span>Escolher dias</span>
+            </button>
+          </div>
+
+          <div class="drawer-field">
+            <label class="drawer-label" for="pageNewSubRecurrence">Repetição</label>
+            <select class="drawer-select" id="pageNewSubRecurrence" aria-label="Recorrência da nova subtarefa"></select>
+          </div>
+        </div>
+
+        <div class="confirm-modal-actions add-sub-modal-actions">
+          <button type="button" class="btn-modal-cancel" id="btnAddSubCancel">Cancelar</button>
+          <button type="submit" class="btn-modal-primary" id="btnAddSubSubmit">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Centered Delete Confirmation Modal -->
   <div class="confirm-modal-overlay" id="confirmModalOverlay" hidden>
     <div class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
