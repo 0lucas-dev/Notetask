@@ -2135,7 +2135,11 @@ button {
   word-break: normal;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.notion-block.no-wrap .block-content-wrap .block-editable::-webkit-scrollbar {
+  display: none;
 }
 
 .notion-block.no-wrap .block-content-wrap .block-editable p,

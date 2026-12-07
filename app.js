@@ -2117,7 +2117,6 @@
 
     let html = active.map(renderTaskCard).join('');
     if (done.length > 0) {
-      html += `<div class="list-section-label">Concluídas (${done.length})</div>`;
       html += done.map(renderTaskCard).join('');
     }
     el.taskList.innerHTML = html;
