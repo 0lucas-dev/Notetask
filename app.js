@@ -211,8 +211,21 @@
     return '';
   }
 
+  let uidCounter = 0;
   function uid(prefix = 'id') {
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    uidCounter = (uidCounter + 1) % 1679616;
+    return `${prefix}_${Date.now().toString(36)}_${uidCounter.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function cleanISODate(value) {
+    return typeof value === 'string' && ISO_DATE_RE.test(value) ? value : '';
+  }
+
+  function cleanTags(tags) {
+    return Array.isArray(tags)
+      ? tags.filter(t => t !== null && t !== undefined && String(t).trim()).map(t => String(t).trim())
+      : [];
   }
 
   function escapeHtml(str) {
@@ -512,7 +525,7 @@
   function buildBlocksFromLegacy(sub) {
     const blocks = [];
     if (Array.isArray(sub.checklist) && sub.checklist.length > 0) {
-      sub.checklist.forEach(c => {
+      sub.checklist.filter(isPlainObject).forEach(c => {
         blocks.push({
           id: uid('blk'),
           type: 'todo',
@@ -536,25 +549,26 @@
   }
 
   function normalizeSubtask(sub) {
-    const blocks = Array.isArray(sub.blocks) && sub.blocks.length > 0
-      ? sub.blocks.map(normalizeBlock)
+    const validBlocks = Array.isArray(sub.blocks) ? sub.blocks.filter(isPlainObject) : [];
+    const blocks = validBlocks.length > 0
+      ? validBlocks.map(normalizeBlock)
       : buildBlocksFromLegacy(sub);
     const repeatDays = Array.isArray(sub.repeatDays)
       ? [...new Set(sub.repeatDays.map(Number).filter(n => n >= 0 && n <= 6))].sort((a, b) => a - b)
       : [];
     const scheduledDates = Array.isArray(sub.scheduledDates)
-      ? [...new Set(sub.scheduledDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+      ? [...new Set(sub.scheduledDates.filter(d => ISO_DATE_RE.test(d)))].sort()
       : [];
     return {
       id: sub.id || uid('s'),
-      title: sub.title || '',
-      notes: sub.notes || '',
+      title: String(sub.title ?? ''),
+      notes: typeof sub.notes === 'string' ? sub.notes : '',
       done: Boolean(sub.done),
-      dueDate: sub.dueDate || '',
+      dueDate: cleanISODate(sub.dueDate),
       recurrence: RECURRENCES[sub.recurrence] ? sub.recurrence : 'none',
       repeatDays,
       scheduledDates,
-      tags: Array.isArray(sub.tags) ? sub.tags.filter(Boolean) : [],
+      tags: cleanTags(sub.tags),
       blocks
     };
   }
@@ -594,16 +608,32 @@
     };
   }
 
-  function loadState() {
+  function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  // Keeps a copy of unreadable data so a later save() never silently destroys it.
+  function backupCorruptedData(raw, reason) {
+    console.error('Notetask: não foi possível carregar os dados salvos.', reason);
+    if (!raw) return;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+      localStorage.setItem(`${STORAGE_KEY}_backup_${Date.now()}`, raw);
+    } catch { /* ignore */ }
+  }
+
+  function loadState() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.tasks)) {
+        backupCorruptedData(raw, 'formato inválido');
         return createInitialState();
       }
-      const pages = Array.isArray(parsed.pages) && parsed.pages.length > 0
-        ? parsed.pages.map(p => ({ id: p.id || uid('page'), name: (p.name || 'Sem título').trim() || 'Sem título' }))
+      const rawPages = Array.isArray(parsed.pages) ? parsed.pages.filter(isPlainObject) : [];
+      const pages = rawPages.length > 0
+        ? rawPages.map(p => ({ id: p.id || uid('page'), name: String(p.name ?? '').trim() || 'Sem título' }))
         : [{ id: 'page_default', name: 'Geral' }];
       const fallbackPageId = pages[0].id;
       const activePageId = pages.some(p => p.id === parsed.activePageId) ? parsed.activePageId : fallbackPageId;
@@ -616,18 +646,28 @@
         tagColors: parsed.tagColors && typeof parsed.tagColors === 'object' ? parsed.tagColors : {},
         pages,
         activePageId,
-        tasks: parsed.tasks.map(t => ({
-          ...t,
-          pageId: pages.some(p => p.id === t.pageId) ? t.pageId : fallbackPageId,
-          recurrence: RECURRENCES[t.recurrence] ? t.recurrence : 'none',
-          tags: Array.isArray(t.tags) ? t.tags.filter(Boolean) : [],
-          blocks: Array.isArray(t.blocks) && t.blocks.length > 0
-            ? t.blocks.map(normalizeBlock)
-            : [{ id: uid('blk'), type: 'text', html: '', done: false }],
-          subtasks: Array.isArray(t.subtasks) ? t.subtasks.map(normalizeSubtask) : []
-        }))
+        tasks: parsed.tasks.filter(isPlainObject).map(t => {
+          const blocks = Array.isArray(t.blocks) ? t.blocks.filter(isPlainObject) : [];
+          return {
+            ...t,
+            id: t.id || uid('t'),
+            pageId: pages.some(p => p.id === t.pageId) ? t.pageId : fallbackPageId,
+            title: String(t.title ?? ''),
+            notes: typeof t.notes === 'string' ? t.notes : '',
+            dueDate: cleanISODate(t.dueDate),
+            done: Boolean(t.done),
+            createdAt: Number(t.createdAt) || 0,
+            recurrence: RECURRENCES[t.recurrence] ? t.recurrence : 'none',
+            tags: cleanTags(t.tags),
+            blocks: blocks.length > 0
+              ? blocks.map(normalizeBlock)
+              : [{ id: uid('blk'), type: 'text', html: '', done: false }],
+            subtasks: Array.isArray(t.subtasks) ? t.subtasks.filter(isPlainObject).map(normalizeSubtask) : []
+          };
+        })
       };
-    } catch {
+    } catch (err) {
+      backupCorruptedData(raw, err);
       return createInitialState();
     }
   }
@@ -666,8 +706,18 @@
     pendingConfirm: null
   };
 
+  let saveErrorShown = false;
   function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      saveErrorShown = false;
+    } catch (err) {
+      console.error('Notetask: falha ao salvar.', err);
+      if (!saveErrorShown) {
+        saveErrorShown = true;
+        showToast('Não foi possível salvar: armazenamento do navegador cheio ou indisponível.');
+      }
+    }
   }
 
   // DOM
@@ -2270,12 +2320,14 @@
   }
 
   function commitRenamePage(pageId, newName) {
+    // Ignore stale calls (e.g. the focusout fired when the input is removed after Enter/Escape).
+    if (!pageId || ui.renamingPageId !== pageId) return;
     const page = state.pages.find(p => p.id === pageId);
+    ui.renamingPageId = null;
     if (page && newName.trim()) {
       page.name = newName.trim();
       save();
     }
-    ui.renamingPageId = null;
     renderAll();
   }
 
@@ -2402,6 +2454,14 @@
     if (e.key === 'Enter') {
       e.preventDefault();
       el.viewTitleInput.blur();
+    }
+  });
+
+  el.viewTitleInput.addEventListener('blur', () => {
+    // Empty names are never saved; restore the current name instead of leaving a blank title.
+    const page = getActivePage();
+    if (el.viewTitleInput.value.trim() !== page.name) {
+      el.viewTitleInput.value = page.name;
     }
   });
 
@@ -3225,7 +3285,7 @@
       }
 
       const allowMultilineEnter = block.type === 'code' || (block.type === 'copy' && block.wrap !== false);
-      if (e.key === 'Enter' && !e.shiftKey && !inTable && !allowMultilineEnter) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !inTable && !allowMultilineEnter) {
         e.preventDefault();
         closeBlockMenu();
         const nextType = (block.type === 'todo' || block.type === 'bullet' || block.type === 'numbered') ? block.type : 'text';
@@ -3248,11 +3308,12 @@
             focusBlockEditable(scope, block.id, false);
           } else if (owner.blocks.length > 1) {
             e.preventDefault();
-            const prevBlock = owner.blocks[Math.max(0, idx - 1)];
             owner.blocks.splice(idx, 1);
+            // Focus the previous block, or the new first block when deleting the first one.
+            const focusTarget = owner.blocks[Math.max(0, idx - 1)];
             save();
             renderAll();
-            if (prevBlock) focusBlockEditable(scope, prevBlock.id, true);
+            if (focusTarget) focusBlockEditable(scope, focusTarget.id, idx > 0);
           }
         }
       }
