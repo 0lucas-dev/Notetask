@@ -1,0 +1,18 @@
+{
+  "name": "Notetask",
+  "short_name": "Notetask",
+  "description": "Organizador minimalista de tarefas, subtarefas recorrentes e anotações em blocos estilo Notion.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111214",
+  "theme_color": "#16171A",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

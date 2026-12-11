@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#16171A">
+  <meta name="description" content="Notetask — tarefas, subtarefas recorrentes e anotações em blocos estilo Notion.">
   <title>Notetask</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -30,6 +34,48 @@
       </div>
 
       <nav class="sidebar-nav">
+        <button type="button" class="sidebar-quick-search" id="btnQuickSearch" aria-label="Busca rápida e comandos">
+          <span class="sidebar-quick-search-left">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.45"/>
+              <path d="M10.8 10.8L13.8 13.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+            </svg>
+            <span>Buscar / Comandos</span>
+          </span>
+          <span class="kbd-hint">Ctrl+K</span>
+        </button>
+
+        <ul class="sidebar-global-views" aria-label="Visões globais">
+          <li>
+            <button type="button" class="nav-btn" data-open-global="today">
+              <span class="page-nav-left">
+                <span class="page-nav-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.35"/>
+                    <path d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="page-nav-name">Hoje</span>
+              </span>
+              <span class="count" id="global-today-count">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-btn" data-open-global="upcoming">
+              <span class="page-nav-left">
+                <span class="page-nav-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/>
+                    <path d="M2 6.5H14M5.5 1.75V4M10.5 1.75V4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="page-nav-name">Próximos 7 dias</span>
+              </span>
+              <span class="count" id="global-upcoming-count">0</span>
+            </button>
+          </li>
+        </ul>
+
         <div class="sidebar-section-header">
           <span>Páginas</span>
           <button type="button" class="sidebar-add-btn" id="btnAddPage" title="Nova página" aria-label="Nova página">
@@ -54,6 +100,21 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="sidebar-footer-row">
+          <button type="button" class="sidebar-tool-btn" id="btnExportBackup" title="Exportar backup completo em JSON">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.75 12.75H13.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Backup</span>
+          </button>
+          <button type="button" class="sidebar-tool-btn" id="btnImportBackup" title="Importar backup JSON">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 10.5V2.5M8 2.5L5 5.5M8 2.5L11 5.5M2.75 12.75H13.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Importar</span>
+          </button>
+          <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
+        </div>
         <button type="button" class="theme-btn" id="btnToggleTheme">
           <span id="themeLabel">Modo claro</span>
         </button>
@@ -74,17 +135,30 @@
             </button>
             <div class="page-heading-wrap">
               <input type="text" class="page-title-input" id="viewTitleInput" value="Geral" aria-label="Nome da página" maxlength="48">
+              <h1 class="page-title-static" id="viewTitleStatic" hidden>Hoje</h1>
               <div class="page-view-tabs" id="pageViewTabs" role="tablist" aria-label="Filtrar tarefas da página">
-                <button type="button" class="view-tab active" data-view="all" role="tab">Todas <span class="tab-count" id="tab-count-all">0</span></button>
-                <button type="button" class="view-tab" data-view="completed" role="tab">Concluídas <span class="tab-count" id="tab-count-completed">0</span></button>
+                <button type="button" class="view-tab active" data-view="all" role="tab" aria-selected="true">Todas <span class="tab-count" id="tab-count-all">0</span></button>
+                <button type="button" class="view-tab" data-view="today" role="tab" aria-selected="false">Hoje <span class="tab-count" id="tab-count-today">0</span></button>
+                <button type="button" class="view-tab" data-view="completed" role="tab" aria-selected="false">Concluídas <span class="tab-count" id="tab-count-completed">0</span></button>
               </div>
             </div>
           </div>
 
           <div class="header-right">
-            <input type="search" id="searchInput" class="search-input" placeholder="Buscar..." aria-label="Buscar tarefas">
+            <select id="sortSelect" class="header-sort-select" aria-label="Ordenar tarefas">
+              <option value="manual">Ordem manual</option>
+              <option value="dueDate">Prazo mais próximo</option>
+              <option value="priority">Maior prioridade</option>
+              <option value="createdAt">Mais recentes</option>
+            </select>
+            <div class="search-wrap">
+              <input type="search" id="searchInput" class="search-input" placeholder="Buscar tarefas e notas..." aria-label="Buscar tarefas e notas">
+              <button type="button" class="search-scope-btn" id="btnSearchScope" title="Alternar escopo de busca">Página</button>
+            </div>
           </div>
         </header>
+
+        <div class="active-filters-bar" id="activeFiltersBar" hidden></div>
 
         <!-- Clean Add Task Form -->
         <form class="add-card" id="addTaskForm" autocomplete="off">
@@ -92,10 +166,16 @@
             type="text"
             id="newTaskTitle"
             class="add-input"
-            placeholder="Adicionar nova tarefa..."
+            placeholder="Adicionar nova tarefa... (atalho: N)"
             aria-label="Título da nova tarefa"
           >
           <div class="add-controls">
+            <select id="newTaskPriority" class="priority-select" aria-label="Prioridade da nova tarefa">
+              <option value="none">Prioridade</option>
+              <option value="high">Alta</option>
+              <option value="medium">Média</option>
+              <option value="low">Baixa</option>
+            </select>
             <button type="button" class="date-picker-trigger" id="newTaskDueBtn" data-open-cal="new-task" aria-label="Prazo">
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/>
@@ -182,7 +262,7 @@
     </div>
   </div>
 
-  <!-- Centered Delete Confirmation Modal -->
+  <!-- Centered Delete / Import Confirmation Modal -->
   <div class="confirm-modal-overlay" id="confirmModalOverlay" hidden>
     <div class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
       <div class="confirm-modal-icon" aria-hidden="true">
@@ -202,6 +282,28 @@
     </div>
   </div>
 
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div class="cmd-overlay" id="cmdOverlay" hidden>
+    <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="Busca rápida e comandos">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M10.8 10.8L13.8 13.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <input type="text" id="cmdInput" class="cmd-input" placeholder="Buscar páginas, tarefas, notas ou executar comando..." autocomplete="off">
+        <span class="kbd-hint">Esc</span>
+      </div>
+      <div class="cmd-results" id="cmdResults" role="listbox"></div>
+      <div class="cmd-footer">
+        <div class="cmd-footer-hints">
+          <span>↑↓ navegar</span>
+          <span>↵ abrir</span>
+        </div>
+        <span>Ctrl+Z desfaz ações</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Selection Formatting Toolbar (Notion Style) -->
   <div class="format-toolbar" id="formatToolbar" role="toolbar" aria-label="Formatação de texto" hidden>
     <div class="format-toolbar-row">
@@ -209,8 +311,8 @@
       <button type="button" class="fmt-btn" data-fmt="bold" title="Negrito (Ctrl+B)"><strong>B</strong></button>
       <button type="button" class="fmt-btn" data-fmt="italic" title="Itálico (Ctrl+I)"><em>I</em></button>
       <button type="button" class="fmt-btn" data-fmt="underline" title="Sublinhado (Ctrl+U)"><u>U</u></button>
-      <button type="button" class="fmt-btn" data-fmt="strikeThrough" title="Tachado"><s>S</s></button>
-      <button type="button" class="fmt-btn fmt-btn-code" data-fmt="code" title="Código">&lt;/&gt;</button>
+      <button type="button" class="fmt-btn" data-fmt="strikeThrough" title="Tachado (Ctrl+Shift+S)"><s>S</s></button>
+      <button type="button" class="fmt-btn fmt-btn-code" data-fmt="code" title="Código (Ctrl+E)">&lt;/&gt;</button>
       <button type="button" class="fmt-btn" data-fmt="toggle-link" title="Inserir link">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M6.7 9.3L9.3 6.7M6 11.4L4.8 12.6C3.7 13.7 1.9 13.7 0.8 12.6C-0.3 11.5 -0.3 9.7 0.8 8.6L2.4 7M10 4.6L11.2 3.4C12.3 2.3 14.1 2.3 15.2 3.4C16.3 4.5 16.3 6.3 15.2 7.4L13.6 9" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
@@ -232,7 +334,7 @@
     </div>
   </div>
 
-  <!-- Floating Notion Block Menu Portals (never clipped by scroll containers) -->
+  <!-- Floating Notion Block Menu Portals -->
   <div class="block-menu-portal" id="blockMenuPortal" hidden></div>
   <div class="block-submenu-portal" id="blockSubmenuPortal" hidden></div>
 
@@ -241,6 +343,20 @@
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-  <script defer src="app.js"></script>
+  <!-- Modular Vanilla JS (zero-build, works on file:// and HTTP/GitHub Pages) -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/dates.js"></script>
+  <script defer src="js/sanitize.js"></script>
+  <script defer src="js/markdown.js"></script>
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="js/blocks.js"></script>
+  <script defer src="js/toolbar.js"></script>
+  <script defer src="js/calendar.js"></script>
+  <script defer src="js/commandPalette.js"></script>
+  <script defer src="js/render.js"></script>
+  <script defer src="js/events.js"></script>
+  <script defer src="js/main.js"></script>
 </body>
 </html>
